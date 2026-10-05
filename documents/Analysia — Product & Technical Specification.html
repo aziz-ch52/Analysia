@@ -1,0 +1,646 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}</style><style>:root{color-scheme:light dark;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}}:root[data-theme="dark"]{color-scheme:dark;--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}:root[data-theme="light"]{color-scheme:light}@media print{:root,:root[data-theme="dark"]{color-scheme:light;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}}body{background:var(--md-bg);color:var(--md-text);max-width:720px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:10px;font:14px/1.55 -apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif;overflow-wrap:break-word}body>:first-child{margin-top:0}h1,h2,h3,h4,h5,h6{margin:6px 0 0;line-height:1.25;font-weight:600;text-wrap:balance}h1{font-size:1.35em}h2{font-size:1.15em;color:var(--md-muted)}h3,h4,h5,h6{font-size:1em}p,ul,ol,blockquote,table,pre,hr{margin:0}strong{font-weight:600}a{color:var(--md-link);text-decoration:none}a:hover{text-decoration:underline}ul,ol{display:flex;flex-direction:column;gap:6px;padding-left:22px}ul{list-style:disc}ol{list-style:decimal}:is(li,td,th)>*+:is(p,ul,ol,blockquote){margin-top:6px}blockquote{display:flex;flex-direction:column;gap:10px;border-left:2px solid var(--md-rule);padding-left:10px;color:var(--md-muted)}:not(pre)>code{background:var(--md-fill);padding:1px 3px;border-radius:4px;font:.92em 'SF Mono',ui-monospace,Menlo,Consolas,monospace}a>code{background:none;color:inherit}pre{background:var(--md-fill);padding:10px 12px;border-radius:6px;overflow-x:auto;font:12px/1.5 'SF Mono',ui-monospace,Menlo,Consolas,monospace;margin-block:4px}pre code{background:none;padding:0;font:inherit}table{width:100%;border-collapse:separate;border-spacing:2px;font:inherit}th,td{padding:6px 8px;border-radius:3px;text-align:left;vertical-align:top}th{background:var(--md-fill-strong);font-weight:600}td{background:var(--md-fill)}:is(th,td) :not(pre)>code{background:transparent}hr{border:0;border-top:1px solid var(--md-rule-strong);margin-block:10px}img{max-width:100%;height:auto;border-radius:4px}</style>
+</head><body>
+<h1>Analysia — Product &amp; Technical Specification</h1>
+<p><strong>Version 0.1 · Author: Aziz · Status: Draft for MVP build</strong></p>
+<blockquote>
+<p>Upload a templated Excel file → auto-clean → auto dashboard → ask questions with your own AI.</p>
+</blockquote>
+<hr>
+<h2>0. Read this first (honest corrections)</h2>
+<ol>
+<li><strong>&quot;Data stays in their account&quot; is not true as you described it.</strong> If your server calls OpenAI/Gemini on the user's behalf, the data goes <em>your server → provider</em>. It does not stay &quot;in their ChatGPT account&quot;. Also, a ChatGPT Plus/Gemini consumer subscription <strong>cannot be connected to third-party apps</strong>; only API keys can. Section 3 defines a privacy model you can truthfully claim.</li>
+<li><strong>Your two master prompts describe a different, much bigger product</strong> (root-cause platform, multi-tenant SaaS, Kafka, billing). Analysia is smaller and more buildable. This spec replaces them. Do not build the 125-section version.</li>
+<li><strong>Templates are your best decision.</strong> Fixed columns make cleaning and dashboards deterministic. Protect that. Do not support &quot;any Excel file&quot; in the MVP.</li>
+<li><strong>MVP stack is Streamlit, not React + FastAPI + Postgres + Celery + Redis + Docker.</strong> You code in Python; the fancy stack will eat your semester before a single chart appears.</li>
+</ol>
+<hr>
+<h2>1. Product definition</h2>
+<p><strong>Analysia</strong> turns a standardized Excel template into a clean dataset, an automatic dashboard, and a safe question-and-answer interface powered by the user's own AI provider.</p>
+<table>
+<thead>
+<tr>
+<th>In scope (MVP)</th>
+<th>Out of scope (MVP)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3 templates: Sales, Expenses, Inventory</td>
+<td>Arbitrary Excel files</td>
+</tr>
+<tr>
+<td>Template validation + cleaning report</td>
+<td>Multi-user teams, orgs, billing</td>
+</tr>
+<tr>
+<td>Auto dashboard (KPIs + 5–6 charts)</td>
+<td>Root-cause engine, forecasting, ML</td>
+</tr>
+<tr>
+<td>Chat with data via user's own API key or local model</td>
+<td>Database connectors, alerts, scheduling</td>
+</tr>
+<tr>
+<td>Export cleaned data + dashboard PDF/Excel</td>
+<td>Mobile app</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Target users:</strong> small business owners, analysts who receive the same report weekly, students.</p>
+<hr>
+<h2>2. User flow</h2>
+<ol>
+<li>Download a template (Sales / Expenses / Inventory).</li>
+<li>Fill it in or paste their data into it.</li>
+<li>Upload <code>.xlsx</code>.</li>
+<li><strong>Validation screen:</strong> template detected, errors listed with cell/row references.</li>
+<li><strong>Cleaning report:</strong> every change proposed (not silently applied). User accepts/rejects.</li>
+<li><strong>Dashboard</strong> generated automatically.</li>
+<li><strong>Ask questions</strong> in chat (requires AI connection, optional).</li>
+<li>Export cleaned data and report.</li>
+</ol>
+<hr>
+<h2>3. AI connection and privacy model</h2>
+<h3>3.1 What you can truthfully promise</h3>
+<ul>
+<li>Raw rows are <strong>never sent to the AI by default.</strong> The AI receives the <em>schema</em> and <em>aggregated results</em> computed locally.</li>
+<li>The user brings their own key (BYOK) or runs a local model. Analysia does not pay for or resell AI.</li>
+<li>Uploaded files are processed in memory and deleted at session end (MVP).</li>
+</ul>
+<h3>3.2 Connection options</h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>How</th>
+<th>Data path</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>BYOK API key</strong> (OpenAI, Gemini, Claude)</td>
+<td>User pastes key</td>
+<td>App → provider</td>
+<td>Key kept in session memory only; never logged or stored in MVP</td>
+</tr>
+<tr>
+<td><strong>Local model</strong> (Ollama)</td>
+<td>User runs Ollama</td>
+<td>App → localhost</td>
+<td>Strongest privacy; weaker answers</td>
+</tr>
+<tr>
+<td><strong>No AI</strong></td>
+<td>Skip</td>
+<td>None</td>
+<td>Dashboard and prebuilt questions still work</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Check each provider's data-use terms. Free API tiers can use inputs for product improvement; paid API tiers generally do not. Show this warning in the UI.</p>
+</blockquote>
+<h3>3.3 Two privacy modes (user chooses)</h3>
+<ul>
+<li><strong>Aggregates only (default):</strong> AI sees column names, types, summary stats, and query results.</li>
+<li><strong>Sample rows (opt-in):</strong> up to N masked rows, with a warning.</li>
+</ul>
+<hr>
+<h2>4. Templates specification</h2>
+<p>Each template is a versioned <code>.xlsx</code> with a hidden metadata sheet (<code>template_id</code>, <code>version</code>) used for detection.</p>
+<h3>4.1 Sales template v1</h3>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Required</th>
+<th>Rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Date</td>
+<td>date</td>
+<td>Yes</td>
+<td>Valid date, not in future</td>
+</tr>
+<tr>
+<td>Order ID</td>
+<td>text</td>
+<td>Yes</td>
+<td>Unique</td>
+</tr>
+<tr>
+<td>Product</td>
+<td>text</td>
+<td>Yes</td>
+<td>Trimmed, title-case</td>
+</tr>
+<tr>
+<td>Category</td>
+<td>text</td>
+<td>Yes</td>
+<td>From allowed list or fuzzy-matched</td>
+</tr>
+<tr>
+<td>Region</td>
+<td>text</td>
+<td>Yes</td>
+<td>Standardized spellings</td>
+</tr>
+<tr>
+<td>Customer</td>
+<td>text</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td>Quantity</td>
+<td>integer</td>
+<td>Yes</td>
+<td>&gt; 0</td>
+</tr>
+<tr>
+<td>Unit Price</td>
+<td>decimal</td>
+<td>Yes</td>
+<td>&gt;= 0</td>
+</tr>
+<tr>
+<td>Discount</td>
+<td>decimal</td>
+<td>No</td>
+<td>0–100%</td>
+</tr>
+<tr>
+<td>Revenue</td>
+<td>decimal</td>
+<td>Yes</td>
+<td>Should equal Qty × Price × (1 − Discount); flag mismatches</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>decimal</td>
+<td>No</td>
+<td>&gt;= 0</td>
+</tr>
+</tbody>
+</table>
+<h3>4.2 Expenses and Inventory</h3>
+<p>Define the same way: columns, types, required flags, rules. Ship Sales first. Add the others only after Sales works end to end.</p>
+<h3>4.3 Template registry (code)</h3>
+<p>Each template is a Python config (YAML or Pydantic model) listing columns, types, rules, KPI definitions, and chart definitions. <strong>Adding a template = adding a config file, not new code.</strong> This is the core architecture idea.</p>
+<hr>
+<h2>5. Cleaning engine</h2>
+<p>Never modify data silently. Pipeline produces a <strong>change log</strong>; user approves.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Structure check</td>
+<td>Required columns present, header row correct</td>
+</tr>
+<tr>
+<td>Type coercion</td>
+<td>Dates, numbers, currency symbols (₹, commas)</td>
+</tr>
+<tr>
+<td>Whitespace/case</td>
+<td>Trim, normalize case</td>
+</tr>
+<tr>
+<td>Duplicates</td>
+<td>Exact duplicate rows; duplicate IDs</td>
+</tr>
+<tr>
+<td>Missing values</td>
+<td>Report; suggest fill/drop per column rule</td>
+</tr>
+<tr>
+<td>Category standardization</td>
+<td>Fuzzy match (<code>rapidfuzz</code>), e.g. &quot;Gujrat&quot; → &quot;Gujarat&quot;</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>Negative qty, revenue mismatch, future dates</td>
+</tr>
+<tr>
+<td>Outlier flagging</td>
+<td>IQR; flag only, never delete</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Outputs:</strong> cleaned DataFrame, change log (before/after, row, rule), quality score.</p>
+<p><strong>Quality score (simple, explainable):</strong> completeness 30%, validity 30%, uniqueness 20%, consistency 20%. Show the formula to the user.</p>
+<hr>
+<h2>6. Dashboard generation</h2>
+<p>Dashboards come from the template config, not from an LLM.</p>
+<p><strong>Sales KPIs:</strong> Total Revenue, Profit, Margin %, Orders, Units, Average Order Value, change vs previous period.</p>
+<p><strong>Charts:</strong></p>
+<ul>
+<li>Revenue trend (line, daily/weekly/monthly auto-chosen by date range)</li>
+<li>Revenue by category (bar)</li>
+<li>Revenue by region (bar)</li>
+<li>Top/bottom 10 products (horizontal bar)</li>
+<li>Revenue change by product (waterfall)</li>
+<li>Distribution of order value (histogram)</li>
+</ul>
+<p><strong>Filters:</strong> date range, category, region. Filters must recompute all KPIs consistently.</p>
+<p><strong>Rule:</strong> every chart must answer a stated question; no filler charts.</p>
+<hr>
+<h2>7. Chat with data</h2>
+<h3>7.1 Architecture (important)</h3>
+<pre><code>User question
+   → LLM (given schema + allowed tools only)
+   → returns a structured tool call (JSON)
+   → Analysia validates and executes it with pandas
+   → result (numbers/table) → LLM
+   → LLM writes the explanation
+</code></pre>
+<p>The LLM <strong>never</strong> executes code and <strong>never</strong> computes numbers.</p>
+<h3>7.2 Whitelisted tools (MVP)</h3>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>aggregate(metric, group_by, filters)</code></td>
+<td>Revenue by region</td>
+</tr>
+<tr>
+<td><code>compare_periods(metric, period_a, period_b)</code></td>
+<td>Jan vs Feb</td>
+</tr>
+<tr>
+<td><code>top_n(metric, dimension, n, order)</code></td>
+<td>Worst 5 products</td>
+</tr>
+<tr>
+<td><code>find_outliers(column)</code></td>
+<td>Unusual orders</td>
+</tr>
+<tr>
+<td><code>describe(column)</code></td>
+<td>Summary of a column</td>
+</tr>
+</tbody>
+</table>
+<p>Each tool validates column names against the template schema before running.</p>
+<h3>7.3 Response format</h3>
+<p>Finding → Evidence (the numbers) → Possible explanation (labelled as hypothesis) → Caveat. Never state causation from correlation.</p>
+<h3>7.4 Prompt injection defence</h3>
+<p>Cell contents are untrusted. Never put raw cell text into system prompts; pass data only as clearly delimited, escaped tool results; strip instruction-like patterns; keep tool whitelist strict so a malicious cell cannot do anything harmful anyway.</p>
+<h3>7.5 Provider adapter</h3>
+<pre><code class="language-python">class LLMProvider(Protocol):
+    def chat(self, messages: list[Message], tools: list[ToolSpec]) -&gt; LLMResponse: ...
+
+# adapters: OpenAIProvider, GeminiProvider, ClaudeProvider, OllamaProvider
+</code></pre>
+<hr>
+<h2>8. Technology stack</h2>
+<h3>8.1 MVP (build this)</h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Choice</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UI</td>
+<td><strong>Streamlit</strong></td>
+<td>Pure Python, fastest path to a working product</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>pandas, numpy</td>
+<td>Core of your skill-set</td>
+</tr>
+<tr>
+<td>Excel I/O</td>
+<td>openpyxl</td>
+<td>Read/write xlsx, detect template sheet</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>pydantic or pandera</td>
+<td>Schema and rule validation</td>
+</tr>
+<tr>
+<td>Fuzzy matching</td>
+<td>rapidfuzz</td>
+<td>Category standardization</td>
+</tr>
+<tr>
+<td>Charts</td>
+<td>Plotly</td>
+<td>Interactive, works well in Streamlit</td>
+</tr>
+<tr>
+<td>Stats</td>
+<td>scipy</td>
+<td>IQR, z-score, correlation</td>
+</tr>
+<tr>
+<td>AI</td>
+<td><code>openai</code>, <code>google-genai</code>, <code>anthropic</code>, Ollama HTTP</td>
+<td>Provider adapters</td>
+</tr>
+<tr>
+<td>Export</td>
+<td>openpyxl, reportlab or weasyprint</td>
+<td>Excel and PDF</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>pytest</td>
+<td></td>
+</tr>
+<tr>
+<td>Hosting</td>
+<td>Streamlit Community Cloud or Render</td>
+<td>Free/cheap</td>
+</tr>
+<tr>
+<td>VCS/CI</td>
+<td>GitHub, GitHub Actions</td>
+<td>Lint + tests</td>
+</tr>
+</tbody>
+</table>
+<h3>8.2 Later (only when MVP has real users)</h3>
+<p>FastAPI + React/TypeScript, PostgreSQL, Redis + background worker, S3/R2 storage, auth (Google OAuth), Docker, DuckDB/Polars for large files.</p>
+<blockquote>
+<p><strong>Do not build yet:</strong> Kafka, Spark, Airflow, dbt, ML models, billing, multi-tenancy.</p>
+</blockquote>
+<hr>
+<h2>9. Architecture</h2>
+<pre class="mermaid">flowchart LR
+  U[User] --&gt; UI[Streamlit UI]
+  UI --&gt; T[Template Detector]
+  T --&gt; V[Validator]
+  V --&gt; C[Cleaning Engine]
+  C --&gt; D[(Clean DataFrame - session memory)]
+  D --&gt; K[KPI + Chart Builder]
+  K --&gt; UI
+  UI --&gt; Q[Chat Controller]
+  Q --&gt; A[LLM Adapter]
+  A --&gt; P[(User&#39;s AI provider / Ollama)]
+  Q --&gt; X[Whitelisted Tool Executor]
+  X --&gt; D
+</pre>
+<h3>Folder structure</h3>
+<pre><code>analysia/
+├── app/                  # Streamlit pages
+│   ├── main.py
+│   └── pages/ (upload, cleaning, dashboard, chat, export)
+├── core/
+│   ├── templates/        # sales.yaml, expenses.yaml, inventory.yaml
+│   ├── registry.py       # load + detect templates
+│   ├── validation.py
+│   ├── cleaning.py
+│   ├── quality.py
+│   ├── kpis.py
+│   └── charts.py
+├── ai/
+│   ├── base.py           # LLMProvider protocol
+│   ├── providers/        # openai.py, gemini.py, claude.py, ollama.py
+│   ├── tools.py          # whitelisted tool functions
+│   ├── controller.py     # question → tool call → answer
+│   └── safety.py         # injection + masking
+├── exports/
+├── tests/
+│   ├── fixtures/         # small xlsx files with known answers
+│   └── test_*.py
+├── templates_xlsx/       # downloadable templates
+├── docs/
+├── pyproject.toml
+└── README.md
+</code></pre>
+<hr>
+<h2>10. Data handling</h2>
+<p><strong>MVP:</strong> no database. Everything lives in <code>st.session_state</code>; files deleted when session ends.</p>
+<p><strong>Phase 2 schema (when accounts are added):</strong> <code>users</code>, <code>workspaces</code>, <code>datasets</code> (metadata only), <code>dataset_versions</code>, <code>cleaning_logs</code>, <code>dashboards</code>, <code>chat_sessions</code>, <code>chat_messages</code>, <code>audit_logs</code>. Store files encrypted in object storage, with explicit retention and a delete button that really deletes.</p>
+<hr>
+<h2>11. Security checklist</h2>
+<ul>
+<li>File type and size limits (e.g., 20 MB, <code>.xlsx</code> only); reject macros (<code>.xlsm</code>)</li>
+<li>Parse with openpyxl in read-only mode; never evaluate formulas or external links</li>
+<li>Neutralize CSV/formula injection on export (prefix <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code> cells)</li>
+<li>API keys: session memory only, never logged, never in error messages</li>
+<li>Tool executor validates every argument against schema</li>
+<li>Dependencies pinned; <code>pip-audit</code> in CI</li>
+<li>Phase 2: HTTPS, hashed passwords (argon2), rate limiting, RBAC, audit logs</li>
+</ul>
+<hr>
+<h2>12. Testing strategy</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit</td>
+<td>Each cleaning rule, each KPI formula</td>
+</tr>
+<tr>
+<td><strong>Analytical validation</strong></td>
+<td>Fixture workbooks with hand-computed answers (revenue, AOV, margin, % change); assert exact match</td>
+</tr>
+<tr>
+<td>Reconciliation</td>
+<td>Sum of category revenue == total revenue; filters don't break totals</td>
+</tr>
+<tr>
+<td>Template tests</td>
+<td>Missing column, wrong type, empty sheet, extra sheets</td>
+</tr>
+<tr>
+<td>AI tool tests</td>
+<td>Tool arguments validated; invalid column rejected; injected text in a cell cannot trigger a tool</td>
+</tr>
+<tr>
+<td>AI eval</td>
+<td>20–30 fixed questions with known answers; check numbers in reply match tool output</td>
+</tr>
+<tr>
+<td>Edge cases</td>
+<td>Empty file, one row, all-null column, constant column, mixed date formats, ₹ symbols, negatives, zeros</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>13. Error messages (examples)</h2>
+<ul>
+<li>&quot;This file doesn't match any Analysia template. Download the Sales template and paste your data into it.&quot;</li>
+<li>&quot;Row 14: Quantity is -3. Quantity must be greater than 0.&quot;</li>
+<li>&quot;Couldn't reach your AI provider. Check your API key. Your dashboard still works.&quot;</li>
+</ul>
+<hr>
+<h2>14. Roadmap</h2>
+<table>
+<thead>
+<tr>
+<th>Week</th>
+<th>Deliverable</th>
+<th>Done when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Sales template + registry + validation + cleaning + tests</td>
+<td>A messy fixture file produces a correct change log</td>
+</tr>
+<tr>
+<td>2</td>
+<td>KPIs + charts + Streamlit dashboard + filters</td>
+<td>Numbers match hand-calculated fixtures</td>
+</tr>
+<tr>
+<td>3</td>
+<td>AI adapters (1 provider + Ollama), tool executor, chat</td>
+<td>20 test questions answered correctly</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Export, README, demo video, deploy, 3 test users</td>
+<td>Public link, a stranger completes the flow</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Then:</strong> Expenses template → Inventory template → FastAPI/React rewrite only if users exist.</p>
+<hr>
+<h2>15. Risks</h2>
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Users won't follow the template</td>
+<td>Great validation messages; sample file; template downloader</td>
+</tr>
+<tr>
+<td>AI gives wrong numbers</td>
+<td>AI never computes; tools do</td>
+</tr>
+<tr>
+<td>Privacy claim challenged</td>
+<td>Use the exact wording in section 3.1</td>
+</tr>
+<tr>
+<td>Scope creep</td>
+<td>Section 1 &quot;out of scope&quot; is binding until Week 4 ships</td>
+</tr>
+<tr>
+<td>Wrong KPI logic</td>
+<td>Fixture-based tests before any UI</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>16. Portfolio framing</h2>
+<p><strong>Resume entry:</strong> <em>Analysia — Template-driven analytics app (Python, pandas, Streamlit, Plotly).</em> Built a validation and cleaning engine for standardized Excel templates with an auditable change log, auto-generated KPI dashboards, and a tool-calling AI layer that answers questions from verified aggregates using the user's own API key, with raw data withheld by default. Covered by fixture-based analytical tests.</p>
+<p>Ship on GitHub with: README with GIF, live link, sample files, architecture diagram, test badge.</p>
+<hr>
+<h2>17. Definition of done (MVP)</h2>
+<p>A new user downloads the Sales template, uploads a filled file, reviews the cleaning report, sees a correct dashboard, asks &quot;which region declined most vs last month?&quot; and gets a correct, evidence-backed answer, in under five minutes.</p>
+
+
+<!--claude-mermaid-runtime-begin:3477-->
+<style>.mermaid-diagram{margin-block:4px}.mermaid-diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}</style>
+<script src="/_runtime/mermaid-11.16.1.min.js"></script>
+<script>(function(){
+var CFG={"palettes":{"light":{"surface":"#f4efe4","text":"#42392e","line":"#8a7f6d","border":"#7a6c52","bg":"#fffdf8"},"dark":{"surface":"#262b34","text":"#f2f3f5","line":"#a8adb8","border":"#9aa4b8","bg":"#1f232b"}}};
+if(typeof mermaid==='undefined')return;
+var pres=Array.prototype.slice.call(document.querySelectorAll('pre.mermaid')).filter(function(p){if(p.hasAttribute('data-claude-mermaid-claimed'))return false;p.setAttribute('data-claude-mermaid-claimed','1');return true;});
+if(!pres.length)return;
+var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+var root=document.documentElement;
+var items=pres.map(function(pre){
+var mount=document.createElement('div');mount.className='mermaid-diagram';
+return {pre:pre,mount:mount,src:pre.textContent||''};
+});
+var seq=0;
+var renderGen=0;
+var lastKey='';
+function pageBg(fallback){
+var els=[document.body,document.documentElement];
+for(var i=0;i<els.length;i++){
+var c=els[i]&&getComputedStyle(els[i]).backgroundColor;
+if(c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)')return c;
+}
+return fallback;
+}
+function render(){
+var theme=root.getAttribute('data-theme');
+var dark=theme==='dark'||(!!(mq&&mq.matches)&&theme!=='light');
+var pal=dark?CFG.palettes.dark:CFG.palettes.light;
+var bg=pageBg(pal.bg);
+var key=(dark?'d':'l')+'|'+bg;
+if(key===lastKey)return;
+lastKey=key;
+var gen=++renderGen;
+var font=getComputedStyle(document.body).fontFamily||'sans-serif';
+var nat={useMaxWidth:false};
+mermaid.initialize({
+startOnLoad:false,securityLevel:'strict',theme:'base',
+flowchart:nat,sequence:nat,er:nat,state:nat,class:nat,pie:nat,
+gantt:nat,journey:nat,timeline:nat,gitGraph:nat,mindmap:nat,xyChart:nat,
+quadrantChart:nat,sankey:nat,c4:nat,requirement:nat,block:nat,
+packet:nat,kanban:nat,architecture:nat,radar:nat,
+themeVariables:{background:bg,mainBkg:pal.surface,primaryColor:pal.surface,
+primaryTextColor:pal.text,lineColor:pal.line,primaryBorderColor:pal.border,
+nodeBorder:pal.border,clusterBorder:pal.border,edgeLabelBackground:bg,
+clusterBkg:'rgba(127,127,127,0.07)',titleColor:pal.text,
+darkMode:dark,rowOdd:bg,rowEven:'rgba(127,127,127,0.07)',
+attributeBackgroundColorOdd:bg,attributeBackgroundColorEven:'rgba(127,127,127,0.07)',
+fontSize:'16px',fontFamily:font},
+themeCSS:'.node rect, .node circle, .node polygon, .node path, .cluster rect { stroke-width: 2px; }'
+});
+items.forEach(function(it){
+var id='claude-mermaid-'+seq++;
+mermaid.render(id,it.src).then(function(r){
+if(gen!==renderGen)return;
+var prev=it.pre.previousElementSibling;
+if(prev&&prev.className==='mermaid-diagram'&&prev!==it.mount)return;
+it.mount.innerHTML=r.svg;
+if(!it.mount.parentNode)it.pre.parentNode.insertBefore(it.mount,it.pre);
+it.pre.style.display='none';
+},function(){
+var scratch=document.getElementById(id);
+if(scratch)scratch.parentNode.removeChild(scratch);
+scratch=document.getElementById('d'+id);
+if(scratch)scratch.parentNode.removeChild(scratch);
+if(gen!==renderGen)return;
+if(it.mount.parentNode)it.mount.parentNode.removeChild(it.mount);
+it.pre.style.display='';
+});
+});
+}
+render();
+if(mq&&mq.addEventListener)mq.addEventListener('change',render);
+if(typeof MutationObserver!=='undefined')new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['data-theme']});
+})();</script>
+<!--claude-mermaid-runtime-end-->
+</body></html>
