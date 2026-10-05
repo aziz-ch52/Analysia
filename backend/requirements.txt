@@ -1,0 +1,45 @@
+# Web Framework
+fastapi
+uvicorn
+
+# Validation
+pydantic
+pydantic-settings
+
+# Database
+sqlalchemy
+alembic
+psycopg2-binary
+
+# Data Analytics
+pandas
+numpy
+scipy
+scikit-learn
+statsmodels
+
+# File Processing
+openpyxl
+pyarrow
+
+# Background Processing
+redis
+celery
+
+# Authentication / Security
+python-jose
+passlib
+bcrypt
+python-multipart
+
+# Environment
+python-dotenv
+
+# AI
+google-generativeai
+openai
+anthropic
+
+# Testing
+pytest
+httpx
