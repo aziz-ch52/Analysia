@@ -1,47 +1,75 @@
-# Python
+# --- Secrets & environment (never commit real keys) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials.json
+service-account*.json
+
+# --- Python ---
 __pycache__/
 *.py[cod]
-*.pyo
-
-# Virtual Environment
+*.egg-info/
 .venv/
 venv/
 env/
-
-# Environment Variables
-.env
-
-# Node
-node_modules/
-npm-debug.log
-
-# Build
-dist/
+ENV/
 build/
+dist/
 
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Data Files
-*.csv
-*.xlsx
-*.xls
-*.parquet
-*.json
-
-# Logs
-*.log
-
-# Testing
+# --- Test, lint and type-check caches ---
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 .coverage
+coverage.xml
 htmlcov/
 
-# Temporary
+# --- Node / frontend tooling ---
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# --- User data (uploads and generated files stay local) ---
+uploads/
+backend/uploads/
+datasets/generated/*
+!datasets/generated/.gitkeep
+# Keep datasets/sample/, datasets/templates/ and tests/fixtures/ tracked
+
+# --- Excel temporary lock files (created while a workbook is open) ---
+~$*
+
+# --- Local databases and data volumes ---
+*.sqlite
+*.sqlite3
+*.db
+pgdata/
+
+# --- Background workers (Celery) ---
+celerybeat-schedule*
+celerybeat.pid
+
+# --- Docker local overrides ---
+docker-compose.override.yml
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Logs and temp files ---
+*.log
+logs/
 tmp/
 temp/
+
+# --- Editors ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
