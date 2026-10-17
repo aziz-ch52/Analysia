@@ -1,0 +1,67 @@
+# ============================================
+# Analysia - tool configuration
+# ============================================
+
+# This file only configures developer tools (pytest, ruff, coverage).
+# Project dependencies live in backend/requirements.txt.
+# Do not add a [project] table: Analysia is not an installable package,
+# and `pip install .` would fail on the multi-folder layout.
+
+# --------------------------------------------
+# pytest
+# --------------------------------------------
+
+[tool.pytest.ini_options]
+# Run only the top-level tests folder.
+testpaths = ["tests"]
+# Put the project root on sys.path so tests can run `import analytics`,
+# `import ai` and `import backend` without installing anything.
+pythonpath = ["."]
+# -ra: summarise skipped/failed tests; strict flags catch typos in markers/config.
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "integration: tests that exercise several modules or the HTTP API together",
+    "slow: tests that take more than a couple of seconds",
+]
+
+# --------------------------------------------
+# Ruff (linter)
+# --------------------------------------------
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["datasets/generated", "uploads"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes: unused imports, undefined names
+    "I",   # isort: import ordering
+    "B",   # bugbear: likely bugs
+    "UP",  # pyupgrade: modern Python syntax
+    "SIM", # simplifiable code
+    "S",   # bandit: common security mistakes
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["analytics", "ai", "backend", "scripts"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use plain `assert`.
+"tests/**" = ["S101"]
+# Sample-data generators need ordinary (non-cryptographic) randomness.
+"scripts/**" = ["S311"]
+
+# --------------------------------------------
+# Coverage (used by pytest --cov)
+# --------------------------------------------
+
+[tool.coverage.run]
+source = ["analytics", "ai", "backend"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
